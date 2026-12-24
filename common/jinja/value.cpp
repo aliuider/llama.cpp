@@ -514,9 +514,17 @@ const func_builtins & global_builtins() {
             return mk_val<value_bool>(res);
         }},
         {"test_is_sameas", [](const func_args & args) -> value {
-            // Check if an object points to the same memory address as another object
-            (void)args;
-            throw not_implemented_exception("sameas test not implemented");
+            // Identity semantics: same type and same value (undefined is not sameas false)
+            args.ensure_count(2);
+            auto a = args.get_pos(0);
+            auto b = args.get_pos(1);
+            bool res;
+            if (a->is_undefined() || b->is_undefined()) {
+                res = a->is_undefined() && b->is_undefined();
+            } else {
+                res = a->type() == b->type() && *a == *b;
+            }
+            return mk_val<value_bool>(res);
         }},
         {"test_is_escaped", [](const func_args & args) -> value {
             (void)args;
@@ -944,10 +952,6 @@ const func_builtins & value_bool_t::get_builtins() const {
     return builtins;
 }
 
-[[noreturn]] static value array_unique_not_implemented(const func_args &) {
-    throw not_implemented_exception("Array unique builtin not implemented");
-}
-
 const func_builtins & value_array_t::get_builtins() const {
     static const func_builtins builtins = {
         {"default", default_value},
@@ -1191,7 +1195,46 @@ const func_builtins & value_array_t::get_builtins() const {
             }
             return result;
         }},
-        {"unique", array_unique_not_implemented},
+        {"unique", [](const func_args & args) -> value {
+            args.ensure_count(1, 3);
+            if (!is_val<value_array>(args.get_pos(0))) {
+                throw raised_exception("unique: first argument must be an array");
+            }
+            value val            = args.get_pos(0);
+            value val_case       = args.get_kwarg_or_pos("case_sensitive", 1);
+            value attribute      = args.get_kwarg_or_pos("attribute", 2);
+            const bool case_sensitive = val_case->as_bool(); // undefined == false
+            const bool has_attr = !attribute->is_undefined() && !is_val<value_none>(attribute);
+            const bool attr_is_int = is_val<value_int>(attribute);
+            std::vector<value> out;
+            std::vector<value> keys;
+            for (const auto & item : val->as_array()) {
+                value key = item;
+                if (has_attr) {
+                    key = attr_is_int ? item->at(attribute->as_int()) : item->at(attribute);
+                }
+                bool dup = false;
+                for (const auto & seen : keys) {
+                    if (!case_sensitive && is_val<value_string>(key) && is_val<value_string>(seen)) {
+                        std::string a = key->as_string().str();
+                        std::string b = seen->as_string().str();
+                        std::transform(a.begin(), a.end(), a.begin(), [](unsigned char c) { return std::tolower(c); });
+                        std::transform(b.begin(), b.end(), b.begin(), [](unsigned char c) { return std::tolower(c); });
+                        dup = a == b;
+                    } else {
+                        dup = value_compare(key, seen, value_compare_op::eq);
+                    }
+                    if (dup) {
+                        break;
+                    }
+                }
+                if (!dup) {
+                    keys.push_back(key);
+                    out.push_back(item);
+                }
+            }
+            return is_val<value_tuple>(val) ? mk_val<value_tuple>(std::move(out)) : mk_val<value_array>(std::move(out));
+        }},
     };
     return builtins;
 }

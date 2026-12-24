@@ -429,8 +429,29 @@ private:
             bool negate = false;
             if (is_identifier("not")) { ++current; negate = true; }
             auto test_id = parse_primary_expression();
-            // FIXME: tests can also be expressed like this: if x is eq 3
-            if (is(token::open_paren)) test_id = parse_call_expression(std::move(test_id));
+            if (is(token::open_paren)) {
+                test_id = parse_call_expression(std::move(test_id));
+            } else if (is_type<identifier>(test_id)) {
+                // Tests also accept a bare argument: if x is eq 3, x is sameas false
+                static const std::vector<std::string> bare_arg_tests = {
+                    "sameas", "divisibleby", "eq", "equalto", "ne", "lt",
+                    "lessthan", "gt", "greaterthan", "ge", "in",
+                };
+                const auto name = dynamic_cast<identifier*>(test_id.get())->val;
+                const auto & t = peek();
+                const bool arg_follows =
+                    t.t == token::numeric_literal || t.t == token::string_literal ||
+                    t.t == token::open_paren || t.t == token::open_square_bracket ||
+                    t.t == token::open_curly_bracket ||
+                    (t.t == token::identifier && t.value != "and" && t.value != "or" &&
+                     t.value != "not" && t.value != "in" && t.value != "is" &&
+                     t.value != "if" && t.value != "else");
+                if (std::find(bare_arg_tests.begin(), bare_arg_tests.end(), name) != bare_arg_tests.end() && arg_follows) {
+                    statements args;
+                    args.push_back(parse_filter_expression());
+                    test_id = mk_stmt<call_expression>(start_pos, std::move(test_id), std::move(args));
+                }
+            }
             operand = mk_stmt<test_expression>(start_pos, std::move(operand), negate, std::move(test_id));
         }
         return operand;

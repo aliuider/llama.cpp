@@ -1169,6 +1169,24 @@ static void test_tests(testing & t) {
         "yes"
     );
 
+    test_template(t, "is sameas bare arg",
+        "{{ 'yes' if x is sameas false }}",
+        {{"x", false}},
+        "yes"
+    );
+
+    test_template(t, "is not sameas bare arg undefined",
+        "{{ 'yes' if x is not sameas false }}",
+        json::object(),
+        "yes"
+    );
+
+    test_template(t, "is sameas requires same type",
+        "{{ 'yes' if x is sameas 0 else 'no' }}",
+        {{"x", false}},
+        "no"
+    );
+
     test_template(t, "is boolean",
         "{{ 'yes' if x is boolean }}",
         {{"x", true}},
