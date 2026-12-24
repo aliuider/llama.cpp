@@ -263,11 +263,23 @@ class Converter:
             print(f"{name}: f32 [{head_dim}]", flush=True)
             self.writer.add_tensor(name, np.ones(head_dim, dtype=np.float32))
 
+    def puli_format(self) -> str:
+        pack_path = self.src / "pack.json"
+        if pack_path.exists():
+            try:
+                fmt = json.loads(pack_path.read_text(encoding="utf-8")).get("format")
+            except (OSError, ValueError):
+                fmt = None
+            if fmt:
+                return str(fmt)
+        return "glimmer-ternary-v2"
+
     def write_meta(self) -> None:
         c = self.tcfg
-        self.writer.add_name("Puli 30B")
+        self.writer.add_name("Puli 1.5 30B")
         self.writer.add_block_count(c["num_hidden_layers"])
-        self.writer.add_context_length(c["max_position_embeddings"])
+        # Upstream config advertises 1048576; the model card documents a 131K context.
+        self.writer.add_context_length(min(c["max_position_embeddings"], 131072))
         self.writer.add_embedding_length(c["hidden_size"])
         self.writer.add_feed_forward_length(c["intermediate_size"])
         self.writer.add_head_count(c["num_attention_heads"])
@@ -281,7 +293,7 @@ class Converter:
         self.writer.add_final_logit_softcapping(c["final_logit_softcapping"])
         self.writer.add_logit_scale(c["output_multiplier"])
         self.writer.add_vocab_size(c["vocab_size"])
-        self.writer.add_string("puli.format", "glimmer-ternary-v2")
+        self.writer.add_string("puli.format", self.puli_format())
         self.writer.add_uint32("puli.block", QK_PULI)
         self.writer.add_uint32("puli.hadamard", HADAMARD_SIZE)
 
