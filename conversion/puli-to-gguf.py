@@ -276,7 +276,8 @@ class Converter:
 
     def write_meta(self) -> None:
         c = self.tcfg
-        self.writer.add_name("Puli 1.5 30B")
+        fmt = self.puli_format()
+        self.writer.add_name("Puli 1.5 30B" if fmt.endswith("-v1") else "Puli 30B")
         self.writer.add_block_count(c["num_hidden_layers"])
         # Upstream config advertises 1048576; the model card documents a 131K context.
         self.writer.add_context_length(min(c["max_position_embeddings"], 131072))
@@ -293,7 +294,7 @@ class Converter:
         self.writer.add_final_logit_softcapping(c["final_logit_softcapping"])
         self.writer.add_logit_scale(c["output_multiplier"])
         self.writer.add_vocab_size(c["vocab_size"])
-        self.writer.add_string("puli.format", self.puli_format())
+        self.writer.add_string("puli.format", fmt)
         self.writer.add_uint32("puli.block", QK_PULI)
         self.writer.add_uint32("puli.hadamard", HADAMARD_SIZE)
 
