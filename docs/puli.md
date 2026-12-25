@@ -65,6 +65,19 @@ cmake --build build --config Release --target llama-cli llama-bench llama-server
 - CUDA 13.3, RTX 5050 Laptop (sm_120a: CMake maps `120` to `120a`).
 - Add `-DLLAMA_BUILD_UI=OFF` if the embedded Web UI assets are not available.
 - CPU-only build: `-DGGML_CUDA=OFF` (the PULI_T1 CPU reference kernels run there).
+- Universal multi-arch binary (portable; plain `120`, not `120a`, on purpose):
+
+```powershell
+cmake -S . -B build-release -G "Visual Studio 17 2022" -A x64 -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES="80;86;89;120" -DLLAMA_BUILD_UI=OFF
+cmake --build build-release --config Release --target llama-cli llama-server llama-bench llama-perplexity llama-puli-logits
+```
+
+  Plain `120` is requested for portability, but upstream ggml-cuda CMake
+  replaces plain 12X with 12Xa ("Replacing 120 in CMAKE_CUDA_ARCHITECTURES
+  with 120a", for Blackwell FP4 tensor cores), so the embedded archs are
+  sm_80, sm_86, sm_89, sm_120a (verified with cuobjdump). With
+  `LLAMA_BUILD_UI=OFF` the server build has no embedded Web UI
+  (API endpoints only).
 
 ## Convert
 
